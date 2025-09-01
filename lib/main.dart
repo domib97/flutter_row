@@ -17,8 +17,9 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'FlutterRow',
       theme: ThemeData(
-        primarySwatch: Colors.green,
+        primarySwatch: Colors.blue,
         useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.lightGreen),
       ),
       home: const RowingTrackerScreen(),
     );
@@ -216,108 +217,326 @@ class _RowingTrackerScreenState extends State<RowingTrackerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('FlutterRow'),
-        backgroundColor: Colors.pink,
+        title: const Text('FlutterRow'),
+        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
       ),
-      body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Connection status
-              Container(
-                padding: EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: isConnected ? Colors.green[100] : Colors.red[100],
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  isConnected ? 'Connected to Rowing Machine' : 'Not Connected',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: isConnected ? Colors.green[800] : Colors.red[800],
-                  ),
-                ),
+      drawer: Drawer(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            DrawerHeader(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
               ),
-
-              SizedBox(height: 30),
-
-              // Display rowing data
-              if (currentData != null) ...[
-                DataCard(
-                  title: 'Stroke Rate',
-                  value: currentData!.strokeRate.toStringAsFixed(1),
-                  unit: 'strokes/min',
-                  icon: Icons.rowing,
-                ),
-                DataCard(
-                  title: 'Distance',
-                  value: currentData!.totalDistance.toString(),
-                  unit: 'm',
-                  icon: Icons.straighten,
-                ),
-                DataCard(
-                  title: 'Pace (500m)',
-                  value: currentData!.formattedPace,
-                  unit: '',
-                  icon: Icons.speed,
-                ),
-                DataCard(
-                  title: 'Power',
-                  value: currentData!.instantaneousPower.toString(),
-                  unit: 'W',
-                  icon: Icons.bolt,
-                ),
-                DataCard(
-                  title: 'Time',
-                  value: currentData!.formattedElapsedTime,
-                  unit: '',
-                  icon: Icons.timer,
-                ),
-                DataCard(
-                  title: 'Calories',
-                  value: currentData!.totalEnergy.toString(),
-                  unit: 'kcal',
-                  icon: Icons.local_fire_department,
-                ),
-              ] else if (isConnected) ...[
-                const CircularProgressIndicator(),
-                const SizedBox(height: 20),
-                const Text('Waiting for data...'),
-              ],
-
-              Spacer(),
-
-              // Control buttons
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ElevatedButton.icon(
-                    onPressed: isScanning || isConnected ? null : startScan,
-                    icon: const Icon(Icons.bluetooth_searching),
-                    label: Text(isScanning ? 'Scanning...' : 'Scan'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+                  Icon(
+                    Icons.rowing,
+                    size: 60,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'FlutterRow',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  ElevatedButton.icon(
-                    onPressed: isConnected ? disconnect : null,
-                    icon: const Icon(Icons.bluetooth_disabled),
-                    label: const Text('Disconnect'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
-                      backgroundColor: Colors.red,
-                      foregroundColor: Colors.white,
+                  Text(
+                    'Rowing Tracker',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimaryContainer.withOpacity(0.8),
+                      fontSize: 14,
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.bluetooth),
+              title: const Text('Found Devices'),
+              subtitle: Text('${foundDevices.length} device(s)'),
+              onTap: () {
+                Navigator.pop(context);
+                _showFoundDevicesDialog();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('Workout History'),
+              subtitle: const Text('Coming soon'),
+              onTap: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Workout history coming soon!')),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings),
+              title: const Text('Settings'),
+              subtitle: const Text('Coming soon'),
+              onTap: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Settings coming soon!')),
+                );
+              },
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.info),
+              title: const Text('About'),
+              onTap: () {
+                Navigator.pop(context);
+                showAboutDialog(
+                  context: context,
+                  applicationName: 'FlutterRow',
+                  applicationVersion: '1.0.0',
+                  children: [
+                    const Text('Flutter App for Rowing machines like the Skandika Sryke 2 / Pro over BLE'),
+                  ],
+                );
+              },
+            ),
+          ],
         ),
       ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Status Banner
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: isConnected
+                    ? Colors.green.withOpacity(0.1)
+                    : isScanning
+                    ? Colors.orange.withOpacity(0.1)
+                    : Colors.grey.withOpacity(0.1),
+                border: Border(
+                  bottom: BorderSide(
+                    color: isConnected
+                        ? Colors.green.withOpacity(0.3)
+                        : isScanning
+                        ? Colors.orange.withOpacity(0.3)
+                        : Colors.grey.withOpacity(0.3),
+                    width: 2,
+                  ),
+                ),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    isConnected
+                        ? Icons.bluetooth_connected
+                        : isScanning
+                        ? Icons.bluetooth_searching
+                        : Icons.bluetooth_disabled,
+                    size: 32,
+                    color: isConnected
+                        ? Colors.green
+                        : isScanning
+                        ? Colors.orange
+                        : Colors.grey,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    statusMessage,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: isConnected
+                          ? Colors.green[800]
+                          : isScanning
+                          ? Colors.orange[800]
+                          : Colors.grey[800],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (isScanning) ...[
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(),
+                  ],
+                ],
+              ),
+            ),
+
+            // Main Content Area
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    // Display rowing data
+                    if (currentData != null) ...[
+                      DataCard(
+                        title: 'Stroke Rate',
+                        value: currentData!.strokeRate.toStringAsFixed(1),
+                        unit: 'strokes/min',
+                        icon: Icons.rowing,
+                      ),
+                      DataCard(
+                        title: 'Distance',
+                        value: currentData!.totalDistance.toString(),
+                        unit: 'm',
+                        icon: Icons.straighten,
+                      ),
+                      DataCard(
+                        title: 'Pace (500m)',
+                        value: currentData!.formattedPace,
+                        unit: '',
+                        icon: Icons.speed,
+                      ),
+                      DataCard(
+                        title: 'Power',
+                        value: currentData!.instantaneousPower.toString(),
+                        unit: 'W',
+                        icon: Icons.bolt,
+                      ),
+                      DataCard(
+                        title: 'Time',
+                        value: currentData!.formattedElapsedTime,
+                        unit: '',
+                        icon: Icons.timer,
+                      ),
+                      DataCard(
+                        title: 'Calories',
+                        value: currentData!.totalEnergy.toString(),
+                        unit: 'kcal',
+                        icon: Icons.local_fire_department,
+                      ),
+                    ] else if (isConnected) ...[
+                      const SizedBox(height: 100),
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 20),
+                      const Text('Waiting for data...'),
+                    ] else if (!isScanning && foundDevices.isEmpty) ...[
+                      const SizedBox(height: 100),
+                      Icon(
+                        Icons.bluetooth_disabled,
+                        size: 80,
+                        color: Colors.grey[400],
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'No rowing machine connected',
+                        style: TextStyle(
+                          fontSize: 18,
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Press Scan to search for your device',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey[500],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+
+            // Bottom Control Buttons - Fixed at bottom
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 4,
+                    offset: const Offset(0, -2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: isScanning || isConnected ? null : startScan,
+                      icon: const Icon(Icons.bluetooth_searching),
+                      label: Text(isScanning ? 'Scanning...' : 'Scan'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: isConnected ? disconnect : null,
+                      icon: const Icon(Icons.bluetooth_disabled),
+                      label: const Text('Disconnect'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        backgroundColor: Colors.red,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showFoundDevicesDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Found Devices'),
+          content: foundDevices.isEmpty
+              ? const Text('No devices found. Try scanning again.')
+              : SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: foundDevices.length,
+              itemBuilder: (context, index) {
+                final device = foundDevices[index];
+                return ListTile(
+                  title: Text(device.advName.isEmpty ? 'Unknown Device' : device.advName),
+                  subtitle: Text(device.remoteId.toString()),
+                  trailing: TextButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      connectToDevice(device);
+                    },
+                    child: const Text('Connect'),
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -341,12 +560,24 @@ class DataCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8),
+      elevation: 2,
       child: Padding(
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            Icon(icon, size: 30, color: Colors.blue),
-            const SizedBox(width: 20),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                icon,
+                size: 24,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,10 +585,12 @@ class DataCard extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 12,
                       color: Colors.grey[600],
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
+                  const SizedBox(height: 4),
                   Row(
                     textBaseline: TextBaseline.alphabetic,
                     crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -365,18 +598,20 @@ class DataCard extends StatelessWidget {
                       Text(
                         value,
                         style: const TextStyle(
-                          fontSize: 24,
+                          fontSize: 22,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        unit,
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.grey[600],
+                      if (unit.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          unit,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey[600],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ],
